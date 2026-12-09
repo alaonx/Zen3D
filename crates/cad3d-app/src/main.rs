@@ -5,6 +5,7 @@ mod settings;
 mod shell_ext;
 mod single_instance;
 mod theme;
+mod updater;
 mod viewcube;
 
 use std::path::PathBuf;
@@ -14,18 +15,35 @@ use eframe::egui;
 use settings::{AppSettings, load_system_cjk_font_bytes};
 use single_instance::InstanceOutcome;
 
-const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app_icon_64.png");
+pub const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app_icon_64.png");
 
-fn load_app_icon() -> Option<egui::IconData> {
-    let decoder = png::Decoder::new(std::io::Cursor::new(APP_ICON_PNG));
+pub fn decode_app_icon_rgba() -> Option<(u32, u32, Vec<u8>)> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(APP_ICON_PNG));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().ok()?;
     let mut buf = vec![0; reader.output_buffer_size()?];
     let info = reader.next_frame(&mut buf).ok()?;
     buf.truncate(info.buffer_size());
+    let rgba = match info.color_type {
+        png::ColorType::Rgba => buf,
+        png::ColorType::Rgb => {
+            let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
+            for chunk in buf.chunks_exact(3) {
+                out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
+            }
+            out
+        }
+        _ => return None,
+    };
+    Some((info.width, info.height, rgba))
+}
+
+fn load_app_icon() -> Option<egui::IconData> {
+    let (width, height, rgba) = decode_app_icon_rgba()?;
     Some(egui::IconData {
-        rgba: buf,
-        width: info.width,
-        height: info.height,
+        rgba,
+        width,
+        height,
     })
 }
 
@@ -53,6 +71,7 @@ pub struct LaunchOptions {
     pub split: bool,
     pub clay: bool,
     pub demo_diff: bool,
+    pub show_about: bool,
 }
 
 fn main() -> eframe::Result<()> {
@@ -83,6 +102,8 @@ fn main() -> eframe::Result<()> {
             launch_opts.clay = true;
         } else if arg == "--demo-diff" {
             launch_opts.demo_diff = true;
+        } else if arg == "--about" {
+            launch_opts.show_about = true;
         } else if arg == "--new-window" {
             no_single_instance = true;
         } else if arg == "--explode" && idx + 1 < raw_args.len() {

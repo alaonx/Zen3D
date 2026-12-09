@@ -1,5 +1,10 @@
 ﻿# Zen3D 极度裁剪版 OpenCASCADE 独立内核一键构建脚本（Windows x64 / 静态 CRT 零外部依赖）
+param(
+    [int]$Jobs = 4
+)
+
 $ErrorActionPreference = "Stop"
+$PSNativeCommandUseErrorActionPreference = $false
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ThirdPartyDir = Join-Path $ScriptDir "third_party"
@@ -20,7 +25,7 @@ if (-not (Test-Path $ninjaExe)) { $ninjaExe = "ninja" }
 if (-not (Test-Path (Join-Path $OcctDir "CMakeLists.txt"))) {
     New-Item -ItemType Directory -Force -Path $ThirdPartyDir | Out-Null
     Write-Host "[Zen3D] 正在浅克隆 OpenCASCADE V7_8_1 源码..."
-    & git clone --depth 1 --branch V7_8_1 https://github.com/Open-Cascade-SAS/OCCT.git $OcctDir
+    & git clone --quiet --depth 1 --branch V7_8_1 https://github.com/Open-Cascade-SAS/OCCT.git $OcctDir
     if ($LASTEXITCODE -ne 0) { throw "克隆 OCCT V7_8_1 失败" }
 }
 
@@ -35,9 +40,13 @@ $targets = @(
 ) -join " "
 
 $cmdScript = @"
+@echo off
 call "$vcvars" >nul
-echo [Zen3D] Step 1/3: 配置极度裁剪静态 OCCT (静态 CRT /MT + MinSizeRel)...
+if errorlevel 1 exit /b %errorlevel%
+
+echo [Zen3D] Step 1/3: Configuring minimal static OCCT (Static CRT /MT + MinSizeRel)...
 "$cmakeExe" -G Ninja -S "$OcctDir" -B "$OcctBuildDir" ^
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ^
   -DCMAKE_MAKE_PROGRAM="$ninjaExe" ^
   -DCMAKE_BUILD_TYPE=MinSizeRel ^
   -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
@@ -70,19 +79,36 @@ echo [Zen3D] Step 1/3: 配置极度裁剪静态 OCCT (静态 CRT /MT + MinSizeRe
   -DINSTALL_DIR="$OcctBuildDir\install"
 if errorlevel 1 exit /b %errorlevel%
 
-echo [Zen3D] Step 2/3: 仅编译必需的 21 个 OCCT 静态核心库...
-"$cmakeExe" --build "$OcctBuildDir" --target $targets -j 6
+echo [Zen3D] Step 2/3: Building 21 required OCCT static libraries (-j $Jobs)...
+"$cmakeExe" --build "$OcctBuildDir" --target $targets -j $Jobs
 if errorlevel 1 exit /b %errorlevel%
 
-echo [Zen3D] Step 3/3: 静态裁剪链接产出单一零依赖 zen3d_occt.dll...
+set "OCCT_LIB_DIR="
+for /d %%D in ("$OcctBuildDir\win64\vc*") do (
+  if exist "%%D\lib\TKernel.lib" set "OCCT_LIB_DIR=%%D\lib"
+)
+if not defined OCCT_LIB_DIR (
+  for /d %%D in ("$OcctBuildDir\win64\vc*") do (
+    if exist "%%D\lib" set "OCCT_LIB_DIR=%%D\lib"
+  )
+)
+if not defined OCCT_LIB_DIR (
+  echo [Zen3D] ERROR: Failed to locate OCCT static lib directory under $OcctBuildDir\win64\vc*\lib
+  exit /b 1
+)
+echo [Zen3D] Using OCCT_LIB_DIR=%OCCT_LIB_DIR%
+
+echo [Zen3D] Step 3/3: Linking self-contained zen3d_occt.dll...
 "$cmakeExe" -G Ninja -S "$ScriptDir" -B "$BridgeBuildDir" ^
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ^
   -DCMAKE_MAKE_PROGRAM="$ninjaExe" ^
   -DCMAKE_BUILD_TYPE=MinSizeRel ^
   -DOCCT_INCLUDE_DIR="$OcctBuildDir\inc" ^
-  -DOCCT_LIB_DIR="$OcctBuildDir\win64\vc14\lib"
+  -DOCCT_LIB_DIR="%OCCT_LIB_DIR%"
 if errorlevel 1 exit /b %errorlevel%
 
-"$cmakeExe" --build "$BridgeBuildDir" --target zen3d_occt -j 4
+"$cmakeExe" --build "$BridgeBuildDir" --target zen3d_occt -j $Jobs
+if errorlevel 1 exit /b %errorlevel%
 "@
 
 $tmpBat = Join-Path $BridgeBuildDir "run_build.bat"

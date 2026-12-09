@@ -125,6 +125,7 @@ mod win_impl {
         (".stp", "Zen3D.stp", "STEP 3D CAD Model"),
         (".iges", "Zen3D.iges", "IGES 3D CAD Model"),
         (".igs", "Zen3D.igs", "IGES 3D CAD Model"),
+        (".brep", "Zen3D.brep", "OpenCASCADE BREP 3D Model"),
         (".stl", "Zen3D.stl", "STL 3D Mesh"),
         (".obj", "Zen3D.obj", "Wavefront OBJ 3D Model"),
         (".3mf", "Zen3D.3mf", "3MF Manufacturing Model"),
@@ -138,10 +139,12 @@ mod win_impl {
         let exe = exe_path.to_str().ok_or("可执行文件路径无效")?;
         let icon_val = format!("\"{exe}\",0");
         let cmd_file = format!("\"{exe}\" \"%1\"");
+        let cmd_bg = format!("\"{exe}\" \"%V\"");
 
         for &(ext, progid, desc) in PROG_ENTRIES {
             let prog_key = format!(r"Software\Classes\{progid}");
             set_sz(&prog_key, None, desc)?;
+            set_sz(&prog_key, Some("FriendlyTypeName"), desc)?;
             set_sz(&format!(r"{prog_key}\DefaultIcon"), None, &icon_val)?;
             set_sz(&format!(r"{prog_key}\shell\open"), None, "用 Zen3D 打开")?;
             set_sz(&format!(r"{prog_key}\shell\open"), Some("Icon"), &icon_val)?;
@@ -161,6 +164,21 @@ mod win_impl {
         set_sz(dir_key, Some("Icon"), &icon_val)?;
         set_sz(&format!(r"{dir_key}\command"), None, &cmd_file)?;
 
+        let dir_bg_key = r"Software\Classes\Directory\Background\shell\Zen3D";
+        set_sz(dir_bg_key, None, "用 Zen3D 打开此文件夹 3D 模型")?;
+        set_sz(dir_bg_key, Some("Icon"), &icon_val)?;
+        set_sz(&format!(r"{dir_bg_key}\command"), None, &cmd_bg)?;
+
+        let app_key = r"Software\Classes\Applications\zen3d.exe";
+        set_sz(app_key, Some("FriendlyAppName"), "Zen3D")?;
+        set_sz(&format!(r"{app_key}\DefaultIcon"), None, &icon_val)?;
+        set_sz(&format!(r"{app_key}\shell\open"), None, "用 Zen3D 打开")?;
+        set_sz(&format!(r"{app_key}\shell\open"), Some("Icon"), &icon_val)?;
+        set_sz(&format!(r"{app_key}\shell\open\command"), None, &cmd_file)?;
+        for &(ext, _, _) in PROG_ENTRIES {
+            set_sz(&format!(r"{app_key}\SupportedTypes"), Some(ext), "")?;
+        }
+
         unsafe {
             SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, null(), null());
         }
@@ -177,6 +195,8 @@ mod win_impl {
             ));
         }
         delete_tree(r"Software\Classes\Directory\shell\Zen3D");
+        delete_tree(r"Software\Classes\Directory\Background\shell\Zen3D");
+        delete_tree(r"Software\Classes\Applications\zen3d.exe");
         unsafe {
             SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, null(), null());
         }

@@ -1,87 +1,210 @@
-name: Release Zen3D
+name: Release Build (Windows & macOS)
 
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v0.1.1)"
+        required: false
+        default: "v0.1.1"
 
 permissions:
   contents: write
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   build-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+
+      - name: Determine version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "${{ inputs.version }}" }
+          $clean = $tag.TrimStart("v")
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "clean=$clean" >> $env:GITHUB_OUTPUT
+
+      - name: Install Rust stable (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
 
       - name: Build Zen3D Release (Static CRT)
-        run: cargo build --release -p cad3d-app
+        run: cargo build --release --target x86_64-pc-windows-msvc -p cad3d-app
+
+      - name: Cache OCCT V7_8_1 Build
+        uses: actions/cache@v4
+        with:
+          path: |
+            native/occt-kernel/third_party/OCCT
+            native/occt-kernel/build_occt
+          key: ${{ runner.os }}-occt-V7_8_1-${{ hashFiles('native/occt-kernel/build_windows.ps1', 'native/occt-kernel/CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-occt-V7_8_1-
 
       - name: Build Minimal OCCT Kernel DLL
         shell: pwsh
-        run: ./native/occt-kernel/build_windows.ps1
+        run: ./native/occt-kernel/build_windows.ps1 -Jobs 4
 
       - name: Package Lite & Full Portable ZIPs
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = "${{ steps.ver.outputs.tag }}"
           New-Item -ItemType Directory -Force -Path dist/lite, dist/full | Out-Null
-          Copy-Item target/release/zen3d.exe dist/lite/
-          Copy-Item LICENSE dist/lite/
+
+          Copy-Item target/x86_64-pc-windows-msvc/release/zen3d.exe dist/lite/
+          Copy-Item LICENSE, README.md dist/lite/
           Compress-Archive -Path dist/lite/* -DestinationPath "dist/zen3d-$tag-windows-x64-lite.zip" -Force
 
-          Copy-Item target/release/zen3d.exe dist/full/
+          Copy-Item target/x86_64-pc-windows-msvc/release/zen3d.exe dist/full/
           Copy-Item native/occt-kernel/build/zen3d_occt.dll dist/full/
-          Copy-Item LICENSE dist/full/
+          Copy-Item LICENSE, README.md dist/full/
           Copy-Item native/occt-kernel/LICENSE.LGPL-2.1 dist/full/
           Compress-Archive -Path dist/full/* -DestinationPath "dist/zen3d-$tag-windows-x64-full-portable.zip" -Force
 
-      - uses: actions/upload-artifact@v4
+      - name: Build Windows Setup Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          iscc /DAppVersion=${{ steps.ver.outputs.clean }} packaging/windows/installer.iss
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: windows-artifacts
-          path: dist/*.zip
+          name: windows-dist
+          path: |
+            dist/*.zip
+            dist/*.exe
 
   build-macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Determine version
+        id: ver
+        run: |
+          TAG="${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}"
+          CLEAN="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "clean=$CLEAN" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust stable (Universal macOS targets)
+        uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
 
-      - name: Build Universal macOS Binary
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Apple Silicon & Intel binaries
         run: |
-          cargo build --release -p cad3d-app --target aarch64-apple-darwin
-          cargo build --release -p cad3d-app --target x86_64-apple-darwin
-          mkdir -p dist/Zen3D.app/Contents/MacOS dist/Zen3D.app/Contents/Resources
+          cargo build --release --target aarch64-apple-darwin -p cad3d-app
+          cargo build --release --target x86_64-apple-darwin -p cad3d-app
+
+      - name: Assemble Universal .app & .dmg
+        run: |
+          mkdir -p dist/dmg_root
+          APP_DIR="dist/dmg_root/Zen3D.app"
+          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+
           lipo -create \
             target/aarch64-apple-darwin/release/zen3d \
             target/x86_64-apple-darwin/release/zen3d \
-            -output dist/Zen3D.app/Contents/MacOS/zen3d
-          cp packaging/macos/Info.plist dist/Zen3D.app/Contents/Info.plist
-          hdiutil create -volname "Zen3D" -srcfolder dist/Zen3D.app -ov -format UDZO \
-            "dist/zen3d-${{ github.ref_name }}-macos-universal-lite.dmg"
+            -output "$APP_DIR/Contents/MacOS/zen3d"
+          chmod +x "$APP_DIR/Contents/MacOS/zen3d"
 
-      - uses: actions/upload-artifact@v4
+          # 生成 macOS 高清多分辨率 AppIcon.icns
+          ICONSET="dist/AppIcon.iconset"
+          mkdir -p "$ICONSET"
+          for sz in 16 32 64 128 256 512; do
+            sips -z $sz $sz assets/app_icon_512.png --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
+          done
+          cp "$ICONSET/icon_32x32.png"   "$ICONSET/icon_16x16@2x.png"
+          cp "$ICONSET/icon_64x64.png"   "$ICONSET/icon_32x32@2x.png"
+          cp "$ICONSET/icon_256x256.png" "$ICONSET/icon_128x128@2x.png"
+          cp "$ICONSET/icon_512x512.png" "$ICONSET/icon_256x256@2x.png"
+          cp assets/app_icon_512.png     "$ICONSET/icon_512x512@2x.png"
+          iconutil -c icns "$ICONSET" -o "$APP_DIR/Contents/Resources/AppIcon.icns"
+
+          sed -E "s/<string>[0-9]+\.[0-9]+\.[0-9]+<\/string>/<string>${{ steps.ver.outputs.clean }}<\/string>/g" packaging/macos/Info.plist > "$APP_DIR/Contents/Info.plist"
+          ln -s /Applications dist/dmg_root/Applications
+
+          hdiutil create \
+            -volname "Zen3D" \
+            -srcfolder dist/dmg_root \
+            -ov -format UDZO \
+            "dist/zen3d-${{ steps.ver.outputs.tag }}-macos-universal-lite.dmg"
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: macos-artifacts
+          name: macos-dist
           path: dist/*.dmg
 
   publish-release:
+    if: github.ref_type == 'tag'
     needs: [build-windows, build-macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [ -f CHANGELOG.md ]; then
+            awk -v prefix="## ${TAG}" '
+              {
+                sub(/\r$/, "")
+                if ($0 == prefix || index($0, prefix " ") == 1) {
+                  found = 1
+                  next
+                }
+                if (found && index($0, "## ") == 1) {
+                  exit
+                }
+                if (found) {
+                  print
+                }
+              }
+            ' CHANGELOG.md | sed -e '/./,$!d' > release_notes.md
+          fi
+          if [ -s release_notes.md ]; then
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
         with:
-          path: artifacts
-      - name: Create GitHub Release
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release (from CHANGELOG.md)
+        if: steps.notes.outputs.has_notes == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            artifacts/windows-artifacts/*
-            artifacts/macos-artifacts/*
+          name: "Zen3D ${{ github.ref_name }}"
+          body_path: release_notes.md
+          generate_release_notes: false
+          files: release-assets/*
+
+      - name: Create GitHub Release (auto-generated fallback)
+        if: steps.notes.outputs.has_notes != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Zen3D ${{ github.ref_name }}"
           generate_release_notes: true
+          files: release-assets/*

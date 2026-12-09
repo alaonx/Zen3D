@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.1.0-2563eb?style=flat-square" alt="Version" height="20" />&nbsp;
+  <img src="https://img.shields.io/badge/version-v0.1.1-2563eb?style=flat-square" alt="Version" height="20" />&nbsp;
   <img src="https://img.shields.io/badge/license-Apache--2.0-10b981?style=flat-square" alt="License" height="20" />&nbsp;
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-475569?style=flat-square" alt="Platform" height="20" />&nbsp;
   <img src="https://img.shields.io/badge/Lite-7.96%20MB%20(ZIP%203.71%20MB)-0f172a?style=flat-square" alt="Lite Size" height="20" />&nbsp;
@@ -46,7 +46,7 @@
 
 机械设计、钣金加工、外协采购和品质审图每天都要频繁打开客户的 `.step` / `.stp` / `.igs` / `.stl` / `.3mf` 3D 模型，但传统 3D 查看器（eDrawings / FreeCAD / 商业看图软件）动辄数百 MB 到 1 GB+、启动缓慢、附带弹窗或缺乏报价/核图必备的重量与孔径速查能力。
 
-**Zen3D** 与 [ZenCAD (2D 看图器)](https://github.com/alaonx/ZenCAD) 一脉相承，采用**纯 Rust 前端 + 单后端 `wgpu`（DX12 / Metal）+ 可选独立极度裁剪 OCCT 动态内核**的双核架构：
+**Zen3D** 与 [Zen2D](https://github.com/alaonx/Zen2D) 一脉相承，采用**纯 Rust 前端 + 单后端 `wgpu`（DX12 / Metal）+ 可选独立极度裁剪 OCCT 动态内核**的双核架构：
 
 | 形态 | 组成 | 实测体积（Windows x64） | 核心优势 |
 | :--- | :--- | :---: | :--- |

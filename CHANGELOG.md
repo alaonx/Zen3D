@@ -1,5 +1,19 @@
 # 更新日志 (Changelog)
 
+## v0.1.1 (2026-12-09)
+
+### 发布与安装体验升级
+- **Windows 安装包与 macOS 通用镜像**：正式提供 Windows x64 Inno Setup 安装包（`zen3d-0.1.1-windows-x64-setup.exe`，支持桌面快捷方式、右键菜单/打开方式一键注册与自动清理），同步提供 Lite / Full 便携 ZIP 与带多分辨率 `AppIcon.icns` 及 `/Applications` 快捷拖拽的 macOS 通用 `.dmg`。
+- **完善 Windows 系统集成**：补全 `FriendlyTypeName`、文件夹空白处右键菜单、`Applications\zen3d.exe` + `SupportedTypes` 以及 `.brep` 扩展名注册。
+
+### 关于弹窗与原生更新检查
+- **升级居中「关于 / 快捷键」弹窗**：采用双标签胶囊居中弹窗，展示高清品牌图标、开源仓库（一键打开/复制）、GitHub Issues 反馈入口、双核引擎运行状态、本地离线隐私声明与分组立体键帽快捷键速览。
+- **纯手动零依赖版本检查**：新增原生 GitHub Releases 检查更新模块（Windows 原生 `WinHTTP` / macOS `curl`，零第三方网络库依赖，日常完全离线不联网，仅用户手动点击触发）。
+
+### 兼容性与交互修复
+- **修复 OCCT 动态内核构建兼容**：为 `native/occt-kernel/build_windows.ps1` 增加 CMake 4.x 兼容参数（`-DCMAKE_POLICY_VERSION_MINIMUM=3.5`）、PowerShell 7 原生命令兼容、纯英文批处理日志与 `win64/vc*/lib` 动态探测，解决 CI 构建失败问题。
+- **视口右键菜单体验优化**：修复 3D 视口右键菜单首帧瞬闪并按视觉宽度精确截断长零件名。
+
 ## v0.1.0 (2026-12-08)
 
 ### 首发核心特性

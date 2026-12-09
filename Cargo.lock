@@ -203,7 +203,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cad3d-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arboard",
  "cad3d-core",
@@ -219,7 +219,7 @@ dependencies = [
 
 [[package]]
 name = "cad3d-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "earcutr",
@@ -234,7 +234,7 @@ dependencies = [
 
 [[package]]
 name = "cad3d-export"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cad3d-core",
  "flate2",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "cad3d-render"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "cad3d-core",

@@ -21,6 +21,7 @@ pub struct ThemePalette {
     pub text_secondary: Color32,
     pub text_muted: Color32,
     pub success: Color32,
+    pub danger: Color32,
 }
 
 impl ThemePalette {
@@ -46,6 +47,7 @@ impl ThemePalette {
             text_secondary: Color32::from_rgb(71, 85, 105),
             text_muted: Color32::from_rgb(148, 163, 184),
             success: Color32::from_rgb(16, 185, 129),
+            danger: Color32::from_rgb(220, 38, 38),
         }
     }
 
@@ -67,6 +69,7 @@ impl ThemePalette {
             text_secondary: Color32::from_rgb(148, 163, 184),
             text_muted: Color32::from_rgb(100, 116, 139),
             success: Color32::from_rgb(52, 211, 153),
+            danger: Color32::from_rgb(248, 113, 113),
         }
     }
 }
@@ -352,6 +355,41 @@ pub fn kv_row(ui: &mut egui::Ui, p: &ThemePalette, label: &str, value: &str) {
             );
         });
     });
+}
+
+/// 精致极简小图标按钮（固定 20×20，用于弹窗右上角关闭等操作）
+pub fn mini_icon_btn(
+    ui: &mut egui::Ui,
+    p: &ThemePalette,
+    glyph: &str,
+    danger_hover: bool,
+    tooltip: &str,
+) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
+    let hovered = resp.hovered();
+    if hovered {
+        let bg = if danger_hover {
+            Color32::from_rgba_unmultiplied(239, 68, 68, if p.dark { 52 } else { 32 })
+        } else {
+            p.surface_hover
+        };
+        ui.painter().rect_filled(rect, CornerRadius::same(4), bg);
+    }
+    let fg = if hovered && danger_hover {
+        p.danger
+    } else if hovered {
+        p.text_primary
+    } else {
+        p.text_muted
+    };
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        glyph,
+        FontId::proportional(12.5),
+        fg,
+    );
+    resp.on_hover_text(tooltip)
 }
 
 #[allow(dead_code)]
