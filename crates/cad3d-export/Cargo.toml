@@ -1,0 +1,12 @@
+[package]
+name = "cad3d-export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cad3d-core = { path = "../cad3d-core" }
+glam = "0.30"
+serde_json = "1"
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+thiserror = "2"

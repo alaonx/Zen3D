@@ -1,0 +1,87 @@
+name: Release Zen3D
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build Zen3D Release (Static CRT)
+        run: cargo build --release -p cad3d-app
+
+      - name: Build Minimal OCCT Kernel DLL
+        shell: pwsh
+        run: ./native/occt-kernel/build_windows.ps1
+
+      - name: Package Lite & Full Portable ZIPs
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          New-Item -ItemType Directory -Force -Path dist/lite, dist/full | Out-Null
+          Copy-Item target/release/zen3d.exe dist/lite/
+          Copy-Item LICENSE dist/lite/
+          Compress-Archive -Path dist/lite/* -DestinationPath "dist/zen3d-$tag-windows-x64-lite.zip" -Force
+
+          Copy-Item target/release/zen3d.exe dist/full/
+          Copy-Item native/occt-kernel/build/zen3d_occt.dll dist/full/
+          Copy-Item LICENSE dist/full/
+          Copy-Item native/occt-kernel/LICENSE.LGPL-2.1 dist/full/
+          Compress-Archive -Path dist/full/* -DestinationPath "dist/zen3d-$tag-windows-x64-full-portable.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: dist/*.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build Universal macOS Binary
+        run: |
+          cargo build --release -p cad3d-app --target aarch64-apple-darwin
+          cargo build --release -p cad3d-app --target x86_64-apple-darwin
+          mkdir -p dist/Zen3D.app/Contents/MacOS dist/Zen3D.app/Contents/Resources
+          lipo -create \
+            target/aarch64-apple-darwin/release/zen3d \
+            target/x86_64-apple-darwin/release/zen3d \
+            -output dist/Zen3D.app/Contents/MacOS/zen3d
+          cp packaging/macos/Info.plist dist/Zen3D.app/Contents/Info.plist
+          hdiutil create -volname "Zen3D" -srcfolder dist/Zen3D.app -ov -format UDZO \
+            "dist/zen3d-${{ github.ref_name }}-macos-universal-lite.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-artifacts
+          path: dist/*.dmg
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/windows-artifacts/*
+            artifacts/macos-artifacts/*
+          generate_release_notes: true

@@ -1,0 +1,6 @@
+# Windows 静态链接 C 运行时 (CRT)，确保在未预装 VC++ Redist 的纯净版 Windows 10/11 上免安装直接运行
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

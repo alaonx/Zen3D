@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/cad3d-core",
+    "crates/cad3d-render",
+    "crates/cad3d-export",
+    "crates/cad3d-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/alaonx/Zen3D"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+opt-level = "z"
+panic = "abort"
+
+# 几何解析、BVH 拾取与空间索引保持最高运行速度，其余 GUI 与胶水层极限压缩体积
+[profile.release.package.cad3d-core]
+opt-level = 3
+
+[profile.release.package.cad3d-export]
+opt-level = 3

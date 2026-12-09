@@ -1,0 +1,13 @@
+Zen3D OCCT Kernel Bridge (native/occt-kernel)
+
+This native bridge dynamic library (`zen3d_occt.dll` / `libzen3d_occt.dylib` / `libzen3d_occt.so`)
+links Open CASCADE Technology (OCCT) and is distributed separately from the Apache-2.0 Zen3D
+main executable under the terms of the GNU Lesser General Public License v2.1 (LGPL-2.1-only)
+with the Open CASCADE Exception v1.0.
+
+The Zen3D main application loads this shared library dynamically at runtime via standard OS
+dynamic loading APIs (`LoadLibraryW` / `dlopen`), allowing users to freely rebuild, replace,
+or omit this library at any time.
+
+Open CASCADE Technology: https://dev.opencascade.org/
+License text: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt

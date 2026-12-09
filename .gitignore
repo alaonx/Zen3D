@@ -1,0 +1,8 @@
+/target
+/dist
+/native/occt-kernel/build
+/native/occt-kernel/third_party
+*.user
+*.pdb
+.DS_Store
+Thumbs.db

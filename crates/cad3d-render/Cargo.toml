@@ -1,0 +1,22 @@
+[package]
+name = "cad3d-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cad3d-core = { path = "../cad3d-core" }
+glam = "0.30"
+bytemuck = { version = "1.25", features = ["derive"] }
+thiserror = "2"
+pollster = "0.4"
+png = "0.18"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+wgpu = { version = "29.0", default-features = false, features = ["std", "wgsl", "dx12"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { version = "29.0", default-features = false, features = ["std", "wgsl", "metal"] }
+
+[target.'cfg(all(not(target_os = "windows"), not(target_os = "macos")))'.dependencies]
+wgpu = { version = "29.0", default-features = false, features = ["std", "wgsl", "vulkan"] }
